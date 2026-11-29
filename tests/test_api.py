@@ -110,6 +110,18 @@ def test_validation_errors(client):
     assert r.status_code == 400
     assert r.get_json()["error"] == "body must be a string"
 
+    # a non-object JSON body is a 400, not a 500 — a list has no .get,
+    # so validation used to blow up with an AttributeError
+    r = client.post("/notes", json=["title", "x"])
+    assert r.status_code == 400
+    assert r.get_json()["error"] == "request body must be a JSON object"
+    r = client.post("/notes", json="just a string")
+    assert r.status_code == 400
+    assert r.get_json()["error"] == "request body must be a JSON object"
+    r = client.put("/notes/1", json=["title", "x"])
+    assert r.status_code == 400
+    assert r.get_json()["error"] == "request body must be a JSON object"
+
 
 def test_null_body_is_treated_as_empty(client):
     # an explicit JSON null used to reach sqlite as None and blow up on

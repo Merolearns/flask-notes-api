@@ -111,6 +111,10 @@ def get_tags():
 
 def _validate_note(data, partial):
     """Returns an error string or None."""
+    if not isinstance(data, dict):
+        # a JSON list/string/number is truthy, so `or {}` in the routes
+        # doesn't save us — data.get() below would blow up with a 500
+        return "request body must be a JSON object"
     if not partial or "title" in data:
         title = data.get("title")
         if title is not None and not isinstance(title, str):
