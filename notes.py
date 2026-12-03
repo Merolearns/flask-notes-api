@@ -11,6 +11,17 @@ class NotFoundError(Exception):
     pass
 
 
+# SQLite INTEGER is signed 64-bit, and note ids are AUTOINCREMENT — an
+# id past this bound can't exist, and binding it raises OverflowError
+# (a bare HTML 500) instead of the JSON 404 a missing note should get
+_MAX_SQLITE_INT = 2**63 - 1
+
+
+def _require_plausible_id(note_id):
+    if note_id > _MAX_SQLITE_INT:
+        raise NotFoundError(f"note {note_id} not found")
+
+
 # sort orders for list_notes — whitelisted so only these ORDER BY
 # fragments ever reach the query
 SORTS = {
@@ -38,6 +49,7 @@ def create_note(title, body="", tags=None, path=None):
 
 
 def get_note(note_id, path=None, _conn=None):
+    _require_plausible_id(note_id)
     conn = _conn or (get_db(path) if path else get_db())
     row = conn.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
     if row is None:
@@ -85,10 +97,14 @@ def list_notes(q=None, tag=None, page=1, per_page=20, path=None, sort="updated")
     # sort comes from a whitelist, never raw user input — the id
     # tiebreaker keeps the order stable when two notes share a timestamp
     order = SORTS.get(sort, SORTS["updated"])
-    offset = (page - 1) * per_page
+    # page has no upper bound at the API layer, and an offset past
+    # SQLite's 64-bit INTEGER raises OverflowError on bind — clamp
+    # both so a page past the end is just an empty page, as smaller
+    # out-of-range pages already were
+    offset = min((page - 1) * per_page, total)
     rows = conn.execute(
         f"SELECT n.* FROM notes n {where} ORDER BY {order} LIMIT ? OFFSET ?",
-        params + [per_page, offset],
+        params + [min(per_page, _MAX_SQLITE_INT), offset],
     ).fetchall()
 
     notes = []
@@ -103,6 +119,7 @@ def list_notes(q=None, tag=None, page=1, per_page=20, path=None, sort="updated")
 
 def update_note(note_id, title=None, body=None, tags=None, path=None):
     """Partial update — only the fields passed get touched."""
+    _require_plausible_id(note_id)
     conn = get_db(path) if path else get_db()
     row = conn.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
     if row is None:
@@ -134,6 +151,7 @@ def update_note(note_id, title=None, body=None, tags=None, path=None):
 
 
 def delete_note(note_id, path=None):
+    _require_plausible_id(note_id)
     conn = get_db(path) if path else get_db()
     cur = conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
     _delete_orphan_tags(conn)

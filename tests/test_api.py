@@ -296,3 +296,21 @@ def test_routing_errors_come_back_as_json(client):
     assert resp.get_json() == {"error": "method not allowed"}
     # the Allow header still tells the client what /tags does accept
     assert "GET" in resp.headers["Allow"]
+
+
+def test_oversized_page_and_id_do_not_500(client):
+    # page and note ids are unbounded Python ints from the URL, but
+    # SQLite INTEGER stops at 2**63 - 1 — binding a bigger value
+    # raised OverflowError and returned Flask's bare HTML 500 instead
+    # of an empty page / the JSON 404 a missing note should get
+    create(client, "A")
+
+    r = client.get("/notes?page=99999999999999999999999999")
+    assert r.status_code == 200
+    assert r.get_json()["notes"] == [] and r.get_json()["total"] == 1
+
+    huge = "/notes/99999999999999999999999999"
+    assert client.get(huge).status_code == 404
+    assert client.get(huge).is_json
+    assert client.delete(huge).status_code == 404
+    assert client.put(huge, json={"title": "x"}).status_code == 404
