@@ -32,6 +32,26 @@ def handle_bad_request(e):
     return jsonify({"error": "bad request"}), 400
 
 
+@app.errorhandler(404)
+def handle_route_not_found(e):
+    # routing 404s (a mistyped URL, /notes/abc) used to fall through
+    # to Flask's bare HTML page — the README promises JSON errors, and
+    # an API client can't parse HTML. Missing notes still get their
+    # specific message from the NotFoundError handler above.
+    return jsonify({"error": "not found"}), 404
+
+
+@app.errorhandler(405)
+def handle_method_not_allowed(e):
+    resp = jsonify({"error": "method not allowed"})
+    resp.status_code = 405
+    # keep the Allow header Flask computed, so clients can see which
+    # methods the route does accept
+    if e.valid_methods:
+        resp.headers["Allow"] = ", ".join(e.valid_methods)
+    return resp
+
+
 @app.route("/", methods=["GET"])
 def index():
     # the page is static; it talks to the JSON API below with fetch()

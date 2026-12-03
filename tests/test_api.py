@@ -274,3 +274,25 @@ def test_replacing_tags_removes_orphan_tags(client):
     assert r.get_json()["tags"] == ["new"]
 
     assert _tag_names() == ["new"]
+
+
+def test_routing_errors_come_back_as_json(client):
+    # the README promises "Errors come back as JSON", but Flask's own
+    # routing errors slipped past the app's handlers: /notes/abc 404'd
+    # and POST /tags 405'd with Flask's bare HTML pages, which an API
+    # client can't parse
+    resp = client.get("/notes/abc")
+    assert resp.status_code == 404
+    assert resp.is_json
+    assert resp.get_json() == {"error": "not found"}
+
+    resp = client.get("/nope")
+    assert resp.status_code == 404
+    assert resp.get_json() == {"error": "not found"}
+
+    resp = client.post("/tags")
+    assert resp.status_code == 405
+    assert resp.is_json
+    assert resp.get_json() == {"error": "method not allowed"}
+    # the Allow header still tells the client what /tags does accept
+    assert "GET" in resp.headers["Allow"]
