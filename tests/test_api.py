@@ -131,6 +131,18 @@ def test_null_body_is_treated_as_empty(client):
     assert r.get_json()["body"] == ""
 
 
+def test_null_tags_is_treated_as_no_tags(client):
+    # same idea as the null body: tags is optional, so an explicit
+    # JSON null means "no tags", not a validation error
+    r = client.post("/notes", json={"title": "x", "tags": None})
+    assert r.status_code == 201
+    assert r.get_json()["tags"] == []
+    note = create(client, "A", tags=["work"]).get_json()
+    r = client.put(f"/notes/{note['id']}", json={"tags": None})
+    assert r.status_code == 200
+    assert r.get_json()["tags"] == ["work"]
+
+
 def test_search(client):
     create(client, "Python tricks", "generators are neat", ["study"])
     create(client, "Grocery list", "milk", ["personal"])

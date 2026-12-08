@@ -151,7 +151,7 @@ def _validate_note(data, partial):
             return "body must be a string"
         if len(data["body"]) > BODY_MAX:
             return f"body must be at most {BODY_MAX} characters"
-    if "tags" in data:
+    if "tags" in data and data["tags"] is not None:
         tags = data["tags"]
         if not isinstance(tags, list):
             return "tags must be a list of strings"
