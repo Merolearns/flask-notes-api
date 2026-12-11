@@ -152,6 +152,14 @@ def test_search(client):
     assert data["notes"][0]["title"] == "Python tricks"
 
 
+def test_search_case_insensitive_non_ascii(client):
+    # SQLite LIKE only folds ASCII case, so CAFÉ used to match nothing
+    create(client, "Café notes", "Résumé tips")
+    for q in ("CAFÉ", "RÉSUMÉ"):
+        r = client.get("/notes", query_string={"q": q})
+        assert r.get_json()["total"] == 1
+
+
 def test_tag_filter(client):
     create(client, "A", tags=["work"])
     create(client, "B", tags=["personal"])

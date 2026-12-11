@@ -87,8 +87,9 @@ def list_notes(q=None, tag=None, page=1, per_page=20, path=None, sort="updated")
     if q:
         # escape LIKE wildcards so a query like "100%" matches literally,
         # not everything starting with "100"
-        clauses.append(r"(n.title LIKE ? ESCAPE '\' OR n.body LIKE ? ESCAPE '\')")
-        like = f"%{_escape_like(q)}%"
+        # LIKE only folds ASCII case, so fold both sides with casefold()
+        clauses.append(r"(casefold(n.title) LIKE ? ESCAPE '\' OR casefold(n.body) LIKE ? ESCAPE '\')")
+        like = f"%{_escape_like(q.casefold())}%"
         params += [like, like]
 
     where = "WHERE " + " AND ".join(clauses) if clauses else ""

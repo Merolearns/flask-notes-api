@@ -16,6 +16,8 @@ def get_db(path=DB_PATH):
     # SQLite leaves foreign keys off per connection, which disables ON DELETE CASCADE
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
+    # SQLite's LIKE only folds ASCII case; search uses this for Unicode
+    conn.create_function("casefold", 1, lambda s: s.casefold(), deterministic=True)
     return conn
 
 
