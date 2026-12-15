@@ -334,3 +334,24 @@ def test_oversized_page_and_id_do_not_500(client):
     assert client.get(huge).is_json
     assert client.delete(huge).status_code == 404
     assert client.put(huge, json={"title": "x"}).status_code == 404
+
+
+def test_surrogate_strings_are_400_not_500(client):
+    # JSON "\ud800" is a lone surrogate: Python holds it, sqlite refuses
+    # to bind it. It used to 500 — and a bad tag left the write
+    # transaction open, locking the database for the next request.
+    # Raw bodies, so the surrogate reaches the server as a client's would.
+    note = create(client, "Real note").get_json()
+    for payload in (rb'{"title": "bad \ud800 title"}',
+                    rb'{"title": "ok", "body": "bad \ud800"}',
+                    rb'{"title": "ok", "tags": ["bad\ud800"]}'):
+        r = client.post("/notes", data=payload,
+                        content_type="application/json")
+        assert r.status_code == 400
+        assert r.is_json
+    r = client.put(f"/notes/{note['id']}", data=rb'{"body": "bad \ud800"}',
+                   content_type="application/json")
+    assert r.status_code == 400
+    # the database is not locked and nothing half-written snuck in
+    assert create(client, "Afterwards").status_code == 201
+    assert client.get("/notes").get_json()["total"] == 2

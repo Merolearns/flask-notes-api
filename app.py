@@ -129,6 +129,18 @@ def get_tags():
     return jsonify({"tags": list_tags()})
 
 
+def _is_valid_text(s):
+    # JSON can carry lone surrogates ("\ud800") that Python strings hold
+    # fine but sqlite refuses to bind as UTF-8 — without this check the
+    # insert blew up with a bare HTML 500, and a bad tag left the write
+    # transaction open, locking the database for the next request
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _validate_note(data, partial):
     """Returns an error string or None."""
     if not isinstance(data, dict):
@@ -144,6 +156,8 @@ def _validate_note(data, partial):
             return "title is required"
         if len(title) > TITLE_MAX:
             return f"title must be at most {TITLE_MAX} characters"
+        if not _is_valid_text(title):
+            return "title must be valid text"
     if "body" in data and data["body"] is not None:
         if not isinstance(data["body"], str):
             # same class of bug as the title one: a dict/list body slipped
@@ -151,12 +165,16 @@ def _validate_note(data, partial):
             return "body must be a string"
         if len(data["body"]) > BODY_MAX:
             return f"body must be at most {BODY_MAX} characters"
+        if not _is_valid_text(data["body"]):
+            return "body must be valid text"
     if "tags" in data and data["tags"] is not None:
         tags = data["tags"]
         if not isinstance(tags, list):
             return "tags must be a list of strings"
         if any(not isinstance(t, str) or len(t) > TAG_MAX for t in tags):
             return f"each tag must be a string of at most {TAG_MAX} characters"
+        if any(not _is_valid_text(t) for t in tags):
+            return "each tag must be valid text"
     return None
 
 
