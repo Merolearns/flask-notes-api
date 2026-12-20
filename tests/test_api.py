@@ -123,6 +123,18 @@ def test_validation_errors(client):
     assert r.get_json()["error"] == "request body must be a JSON object"
 
 
+def test_tag_length_checked_after_normalization(client):
+    # tags are stored stripped/lowercased, so the 40-char limit applies
+    # to that form: "İ" lowercases to two characters, so 40 of them
+    # used to pass the check and store an 80-char tag, while a padded
+    # 40-char tag was rejected for padding that gets stripped anyway
+    r = client.post("/notes", json={"title": "x", "tags": ["İ" * 40]})
+    assert r.status_code == 400
+    r = client.post("/notes", json={"title": "x", "tags": ["  " + "a" * 40 + "  "]})
+    assert r.status_code == 201
+    assert r.get_json()["tags"] == ["a" * 40]
+
+
 def test_null_body_is_treated_as_empty(client):
     # an explicit JSON null used to reach sqlite as None and blow up on
     # the NOT NULL constraint — a null body is just no body
