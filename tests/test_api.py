@@ -135,6 +135,20 @@ def test_tag_length_checked_after_normalization(client):
     assert r.get_json()["tags"] == ["a" * 40]
 
 
+def test_title_length_checked_after_stripping(client):
+    # titles are stored stripped, so padding shouldn't count toward
+    # the 200-char limit — a padded title at the limit used to 400
+    r = client.post("/notes", json={"title": "  " + "a" * 200 + "  "})
+    assert r.status_code == 201
+    assert r.get_json()["title"] == "a" * 200
+    # the limit still bites on the stripped form, on POST and PUT
+    assert client.post("/notes", json={"title": "a" * 201}).status_code == 400
+    note = r.get_json()
+    r = client.put(f"/notes/{note['id']}", json={"title": " " + "b" * 200})
+    assert r.status_code == 200
+    assert r.get_json()["title"] == "b" * 200
+
+
 def test_null_body_is_treated_as_empty(client):
     # an explicit JSON null used to reach sqlite as None and blow up on
     # the NOT NULL constraint — a null body is just no body

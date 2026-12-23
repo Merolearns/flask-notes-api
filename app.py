@@ -154,7 +154,10 @@ def _validate_note(data, partial):
             return "title must be a string"
         if not title or not title.strip():
             return "title is required"
-        if len(title) > TITLE_MAX:
+        # titles are stored stripped (see the routes), so the limit
+        # applies to that form — padding that gets stripped shouldn't
+        # count against it, same as the tag check below
+        if len(title.strip()) > TITLE_MAX:
             return f"title must be at most {TITLE_MAX} characters"
         if not _is_valid_text(title):
             return "title must be valid text"
