@@ -74,11 +74,24 @@ def post_note():
     return jsonify(note), 201
 
 
+def _parse_page_param(raw):
+    """Strict int for page/per_page: bare int() also accepts "1_0"
+    (as 10) and non-ASCII digits like "١٢" (as 12), so a typo'd or
+    pasted value silently paged somewhere the client never asked for.
+    Only plain ASCII digits with an optional sign count as an integer
+    here; the range check below rejects the negatives."""
+    text = str(raw).strip()
+    digits = text[1:] if text[:1] in ("+", "-") else text
+    if not digits or not digits.isascii() or not digits.isdigit():
+        raise ValueError(f"not an integer: {raw!r}")
+    return int(text)
+
+
 @app.route("/notes", methods=["GET"])
 def get_notes():
     try:
-        page = int(request.args.get("page", 1))
-        per_page = int(request.args.get("per_page", 20))
+        page = _parse_page_param(request.args.get("page", 1))
+        per_page = _parse_page_param(request.args.get("per_page", 20))
     except ValueError:
         return jsonify({"error": "page and per_page must be integers"}), 400
     if page < 1 or per_page < 1 or per_page > PER_PAGE_MAX:

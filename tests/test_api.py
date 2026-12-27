@@ -243,6 +243,11 @@ def test_pagination(client):
     # garbage page params -> 400
     assert client.get("/notes?page=abc").status_code == 400
     assert client.get("/notes?per_page=500").status_code == 400
+    # int() accepts "1_0" as 10 and non-ASCII digits as numbers, so
+    # these used to page somewhere the client never asked for
+    assert client.get("/notes?page=1_0").status_code == 400
+    assert client.get("/notes?per_page=1_0").status_code == 400
+    assert client.get("/notes?page=١٢").status_code == 400
 
 
 def test_sorting(client):
