@@ -187,12 +187,13 @@ def _validate_note(data, partial):
         tags = data["tags"]
         if not isinstance(tags, list):
             return "tags must be a list of strings"
-        # tags are stored stripped and lowercased (see notes._set_tags),
-        # so the limit has to be checked against that form: lowercasing
-        # can expand a tag ("İ" becomes two characters), and padding
-        # that gets stripped shouldn't count against the limit either
+        # tags are stored stripped and casefolded (see notes._set_tags),
+        # so the limit has to be checked against that form: casefolding
+        # can expand a tag ("İ" becomes two characters, "ß" becomes
+        # "ss"), and padding that gets stripped shouldn't count against
+        # the limit either
         if any(
-            not isinstance(t, str) or len(t.strip().lower()) > TAG_MAX
+            not isinstance(t, str) or len(t.strip().casefold()) > TAG_MAX
             for t in tags
         ):
             return f"each tag must be a string of at most {TAG_MAX} characters"

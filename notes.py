@@ -74,11 +74,13 @@ def list_notes(q=None, tag=None, page=1, per_page=20, path=None, sort="updated")
     if isinstance(q, str):
         q = q.strip() or None
     if isinstance(tag, str):
-        tag = tag.strip().lower() or None
+        tag = tag.strip().casefold() or None
 
     if tag:
-        # stored tags are normalized to lowercase (see _set_tags), so match
-        # the filter the same way — "?tag=Work" should find tag "work"
+        # stored tags are normalized with casefold() (see _set_tags), so
+        # match the filter the same way — "?tag=Work" should find tag
+        # "work", and "?tag=STRASSE" the tag "straße", just as the
+        # search above folds case with casefold() rather than lower()
         clauses.append(
             "n.id IN (SELECT note_id FROM note_tags nt JOIN tags t ON t.id = nt.tag_id WHERE t.name = ?)"
         )
@@ -192,7 +194,9 @@ def _delete_orphan_tags(conn):
 
 def _set_tags(conn, note_id, tags):
     for name in tags:
-        name = name.strip().lower()
+        # casefold, not lower: lower() leaves "straße" untouched, so a
+        # filter typed as "STRASSE" could never match it
+        name = name.strip().casefold()
         if not name:
             continue
         conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", (name,))

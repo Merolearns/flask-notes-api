@@ -205,6 +205,19 @@ def test_tag_filter_case_insensitive(client):
     assert data["notes"][0]["tags"] == ["work"]
 
 
+def test_tag_filter_casefolds_non_ascii(client):
+    # search folds case with casefold(), but the tag filter and tag
+    # storage used lower() — "straße" stayed "straße" while a filter
+    # typed "STRASSE" could never fold down to it, so the note was
+    # unfindable by that spelling of its own tag
+    create(client, "A", tags=["straße"])
+    r = client.get("/notes", query_string={"tag": "STRASSE"})
+    assert r.get_json()["total"] == 1
+    assert r.get_json()["notes"][0]["title"] == "A"
+    # the stored form is the casefolded one
+    assert r.get_json()["notes"][0]["tags"] == ["strasse"]
+
+
 def test_blank_search_and_tag_are_no_filter(client):
     # a whitespace-only filter is the same as no filter at all — it used
     # to match everything for q and nothing for tag
